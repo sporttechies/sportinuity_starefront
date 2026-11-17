@@ -14,12 +14,20 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import {
+  getEditions,
   getTeamToken,
   loginTeam,
   registerTeam,
   saveTeamSession,
+  type Edition,
 } from "../lib/api";
-import { SPORTS, countryOptions } from "../lib/constants";
+import {
+  AGE_CATEGORIES,
+  SPORTS,
+  countryOptions,
+  isTeamSport,
+} from "../lib/constants";
+import PhoneField from "../components/phone-field";
 import { syncLocalDraftToServer } from "../lib/draft";
 import SiteHeader from "../components/site-header";
 import SiteFooter from "../components/site-footer";
@@ -82,6 +90,21 @@ function TeamLoginForm() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [sport, setSport] = useState("");
+  const [country, setCountry] = useState("");
+  const [editions, setEditions] = useState<Edition[]>([]);
+  const teamSport = registering && isTeamSport(sport);
+
+  // Open tournament editions (only needed for the squad fields).
+  useEffect(() => {
+    if (!teamSport || editions.length) return;
+    getEditions()
+      .then(setEditions)
+      .catch(() => {
+        /* the edition dropdown simply stays hidden */
+      });
+  }, [teamSport, editions.length]);
+
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
@@ -97,6 +120,15 @@ function TeamLoginForm() {
             sport: String(form.get("sport")),
             country: String(form.get("country")),
             city: String(form.get("city") || "").trim() || undefined,
+            ...(isTeamSport(String(form.get("sport")))
+              ? {
+                  editionId: String(form.get("editionId") || "") || null,
+                  ageCategory: String(form.get("ageCategory") || "") || null,
+                  coachName: String(form.get("coachName") || "").trim() || null,
+                  coachEmail: String(form.get("coachEmail") || "").trim() || null,
+                  coachPhone: String(form.get("coachPhone") || "") || null,
+                }
+              : {}),
           })
         : await loginTeam({
             email: String(form.get("email")),
@@ -110,7 +142,13 @@ function TeamLoginForm() {
         // The draft stays in this browser; the request page retries.
       }
       redirected.current = true;
-      router.push(next || "/manage-request");
+      const after = next || "/manage-request";
+      // Team sports go on to add their players.
+      router.push(
+        registering && isTeamSport(String(form.get("sport")))
+          ? `/team-roster?next=${encodeURIComponent(after)}`
+          : after,
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to sign in");
     } finally {
@@ -194,7 +232,8 @@ function TeamLoginForm() {
                         required
                         id="sport"
                         name="sport"
-                        defaultValue=""
+                        value={sport}
+                        onChange={(e) => setSport(e.target.value)}
                         disabled={busy}
                         className={inputClass}
                       >
@@ -214,7 +253,8 @@ function TeamLoginForm() {
                           required
                           id="country"
                           name="country"
-                          defaultValue=""
+                          value={country}
+                          onChange={(e) => setCountry(e.target.value)}
                           disabled={busy}
                           className={inputClass}
                         >
@@ -239,6 +279,79 @@ function TeamLoginForm() {
                         />
                       </Field>
                     </div>
+                    {teamSport && (
+                      <fieldset className="grid gap-4 rounded-2xl border border-slate-200 p-4">
+                        <legend className="px-2 text-sm font-black text-[#17633e]">
+                          Team &amp; coach
+                        </legend>
+                        {editions.length > 0 && (
+                          <Field id="editionId" label="Edition" icon={Trophy}>
+                            <select
+                              id="editionId"
+                              name="editionId"
+                              defaultValue=""
+                              disabled={busy}
+                              className={inputClass}
+                            >
+                              <option value="">Not sure yet</option>
+                              {editions.map((e) => (
+                                <option key={e.id} value={e.id}>
+                                  {e.name}
+                                </option>
+                              ))}
+                            </select>
+                          </Field>
+                        )}
+                        <Field id="ageCategory" label="Age category" icon={Users}>
+                          <select
+                            required
+                            id="ageCategory"
+                            name="ageCategory"
+                            defaultValue=""
+                            disabled={busy}
+                            className={inputClass}
+                          >
+                            <option value="" disabled>
+                              Select an age category
+                            </option>
+                            {AGE_CATEGORIES.map((c) => (
+                              <option key={c} value={c}>
+                                {c}
+                              </option>
+                            ))}
+                          </select>
+                        </Field>
+                        <Field id="coachName" label="Coach name" icon={UserRound}>
+                          <input
+                            required
+                            id="coachName"
+                            name="coachName"
+                            maxLength={120}
+                            disabled={busy}
+                            className={inputClass}
+                          />
+                        </Field>
+                        <Field id="coachEmail" label="Coach email (optional)" icon={Mail}>
+                          <input
+                            id="coachEmail"
+                            type="email"
+                            name="coachEmail"
+                            disabled={busy}
+                            className={inputClass}
+                          />
+                        </Field>
+                        <div>
+                          <p className="text-sm font-bold">Coach phone (optional)</p>
+                          <div className="mt-2">
+                            <PhoneField
+                              name="coachPhone"
+                              defaultCountry={country}
+                              disabled={busy}
+                            />
+                          </div>
+                        </div>
+                      </fieldset>
+                    )}
                   </>
                 )}
                 <Field id="email" label="Email" icon={Mail}>

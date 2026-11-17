@@ -79,6 +79,39 @@ export type TeamProfile = {
   createdAt: string;
   admin: { name: string; email: string };
   requestCounts: Record<string, number>;
+  isTeamSport: boolean;
+  maxPlayers: number | null;
+  editionId: string | null;
+  edition: string | null;
+  ageCategory: string | null;
+  coach: { name: string | null; email: string | null; phone: string | null };
+  rosterSubmittedAt: string | null;
+};
+
+export type TeamDetailsInput = {
+  editionId?: string | null;
+  ageCategory?: string | null;
+  coachName?: string | null;
+  coachEmail?: string | null;
+  coachPhone?: string | null;
+};
+
+export type Edition = { id: string; name: string; isOpen: boolean };
+
+export type Player = {
+  id: string;
+  fullName: string;
+  dateOfBirth: string | null;
+  jerseyNumber: string | null;
+  position: string | null;
+  photoUrl: string | null;
+  hasDocument: boolean;
+};
+
+export type Roster = {
+  limit: number;
+  players: Player[];
+  submittedAt: string | null;
 };
 
 export class ApiError extends Error {
@@ -176,7 +209,7 @@ export async function registerTeam(body: {
   sport: string;
   country: string;
   city?: string;
-}) {
+} & TeamDetailsInput) {
   return request<{ token: string; user: TeamUser }>("/api/auth/team/register", {
     method: "POST",
     body: JSON.stringify(body),
@@ -204,6 +237,7 @@ export async function updateTeamProfile(patch: {
   country?: string;
   city?: string | null;
   adminName?: string;
+} & TeamDetailsInput & {
   /** data URL to set a new logo, null to remove it, omit to keep it */
   logo?: string | null;
 }) {
@@ -333,4 +367,69 @@ export async function downloadInvoicePdf(invoice: { id: string; number: string }
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+// ---- registration options + squad ---------------------------------------------
+export async function getEditions() {
+  return (
+    await request<{ data: { editions: Edition[] } }>("/api/registration-options")
+  ).data.editions;
+}
+
+export async function getRoster() {
+  return (await request<{ data: Roster }>("/api/team/players")).data;
+}
+export type PlayerInput = {
+  fullName: string;
+  dateOfBirth?: string;
+  jerseyNumber?: string;
+  position?: string;
+  /** data URLs; omit on edit to keep the saved file */
+  photo?: string;
+  document?: string;
+};
+export async function addPlayer(body: PlayerInput) {
+  return (
+    await request<{ data: Player }>("/api/team/players", {
+      method: "POST",
+      body: JSON.stringify(body),
+    })
+  ).data;
+}
+export async function updatePlayer(id: string, body: PlayerInput) {
+  return (
+    await request<{ data: Player }>(`/api/team/players/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    })
+  ).data;
+}
+export async function deletePlayer(id: string) {
+  return request<void>(`/api/team/players/${id}`, { method: "DELETE" });
+}
+export async function submitRoster() {
+  return (
+    await request<{ data: { submittedAt: string } }>("/api/team/roster/submit", {
+      method: "POST",
+      body: JSON.stringify({ consent: true }),
+    })
+  ).data;
+}
+
+/** Documents are private, so they're fetched with the token and opened from a blob. */
+export async function openPlayerDocument(id: string) {
+  const win = window.open("", "_blank");
+  try {
+    const response = await fetch(`${API_URL}/api/team/players/${id}/document`, {
+      headers: { Authorization: `Bearer ${getTeamToken()}` },
+    });
+    if (!response.ok) throw new ApiError("Could not open the document", response.status);
+    const url = URL.createObjectURL(await response.blob());
+    if (win) win.location.href = url;
+    else window.open(url, "_blank");
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (error) {
+    win?.close();
+    throw error;
+  }
 }

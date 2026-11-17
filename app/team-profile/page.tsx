@@ -3,11 +3,14 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  getEditions,
   getTeamProfile,
   updateTeamProfile,
+  type Edition,
   type TeamProfile,
 } from "../lib/api";
-import { SPORTS, countryOptions } from "../lib/constants";
+import { AGE_CATEGORIES, SPORTS, countryOptions, isTeamSport } from "../lib/constants";
+import PhoneField from "../components/phone-field";
 import { useTeamSession } from "../lib/use-team-session";
 import SiteHeader from "../components/site-header";
 import SiteFooter from "../components/site-footer";
@@ -55,7 +58,12 @@ export default function TeamProfilePage() {
     country: "",
     city: "",
     adminName: "",
+    editionId: "",
+    ageCategory: "",
+    coachName: "",
+    coachEmail: "",
   });
+  const [editions, setEditions] = useState<Edition[]>([]);
   // undefined = keep current logo, null = remove, string = new image
   const [logo, setLogo] = useState<string | null | undefined>(undefined);
   const [error, setError] = useState("");
@@ -72,6 +80,10 @@ export default function TeamProfilePage() {
       country: p.country,
       city: p.city || "",
       adminName: p.admin.name,
+      editionId: p.editionId || "",
+      ageCategory: p.ageCategory || "",
+      coachName: p.coach.name || "",
+      coachEmail: p.coach.email || "",
     });
   }
 
@@ -85,6 +97,10 @@ export default function TeamProfilePage() {
       .finally(() => setLoading(false));
   }, [ready, user]);
 
+  useEffect(() => {
+    getEditions().then(setEditions).catch(() => {});
+  }, []);
+
   async function pickLogo(file?: File) {
     if (!file) return;
     setError("");
@@ -97,11 +113,12 @@ export default function TeamProfilePage() {
     if (fileRef.current) fileRef.current.value = "";
   }
 
-  async function save(e: FormEvent) {
+  async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
     setError("");
     setSaved(false);
+    const coachPhone = String(new FormData(e.currentTarget).get("coachPhone") || "");
     try {
       const updated = await updateTeamProfile({
         name: form.name.trim(),
@@ -109,6 +126,18 @@ export default function TeamProfilePage() {
         country: form.country,
         city: form.city.trim() || null,
         adminName: form.adminName.trim(),
+        ...(isTeamSport(form.sport)
+          ? {
+              ageCategory: form.ageCategory || null,
+              coachName: form.coachName.trim() || null,
+              coachEmail: form.coachEmail.trim() || null,
+              coachPhone: coachPhone || null,
+              // Only sent when changed: a closed edition can't be newly picked.
+              ...(form.editionId !== (profile?.editionId || "")
+                ? { editionId: form.editionId || null }
+                : {}),
+            }
+          : {}),
         ...(logo !== undefined ? { logo } : {}),
       });
       fill({ ...(profile as TeamProfile), ...updated });
@@ -276,6 +305,84 @@ export default function TeamProfilePage() {
                 />
               </label>
             </section>
+
+            {isTeamSport(form.sport) && (
+              <section className="grid gap-4 rounded-3xl bg-white p-5 shadow-sm sm:grid-cols-2 sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-2">
+                  <h2 className="text-lg font-black">Team &amp; coach</h2>
+                  <Link
+                    href="/team-roster"
+                    className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-bold hover:bg-slate-50"
+                  >
+                    Manage players
+                    {profile?.rosterSubmittedAt ? " (submitted)" : ""}
+                  </Link>
+                </div>
+                <label className="text-sm font-bold">
+                  Edition
+                  <select
+                    value={form.editionId}
+                    onChange={set("editionId")}
+                    className={inputClass}
+                  >
+                    <option value="">Not set</option>
+                    {profile?.editionId &&
+                      !editions.some((e) => e.id === profile.editionId) && (
+                        <option value={profile.editionId}>{profile.edition}</option>
+                      )}
+                    {editions.map((e) => (
+                      <option key={e.id} value={e.id}>
+                        {e.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="text-sm font-bold">
+                  Age category
+                  <select
+                    value={form.ageCategory}
+                    onChange={set("ageCategory")}
+                    className={inputClass}
+                  >
+                    <option value="">Not set</option>
+                    {AGE_CATEGORIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="text-sm font-bold">
+                  Coach name
+                  <input
+                    value={form.coachName}
+                    onChange={set("coachName")}
+                    maxLength={120}
+                    className={inputClass}
+                  />
+                </label>
+                <label className="text-sm font-bold">
+                  Coach email
+                  <input
+                    type="email"
+                    value={form.coachEmail}
+                    onChange={set("coachEmail")}
+                    className={inputClass}
+                  />
+                </label>
+                <div className="text-sm font-bold sm:col-span-2">
+                  Coach phone
+                  <div className="mt-2" onChange={() => setSaved(false)}>
+                    <PhoneField
+                      key={profile?.id}
+                      name="coachPhone"
+                      defaultCountry={form.country}
+                      defaultValue={profile?.coach.phone || ""}
+                    />
+                  </div>
+                </div>
+              </section>
+            )}
 
             {error && (
               <p
