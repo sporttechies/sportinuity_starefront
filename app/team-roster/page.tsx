@@ -73,7 +73,7 @@ function UploadBox({
         type="button"
         disabled={disabled}
         onClick={() => ref.current?.click()}
-        className="mt-2 flex aspect-[4/5] w-full items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed border-[#8fc3a6] bg-[#f1f7f3] transition hover:bg-[#e6f1ea] disabled:opacity-60"
+        className="mt-2 flex aspect-[4/5] w-full items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed border-[#7ab8dc] bg-[#f3f9fd] transition hover:bg-[#e3f1fa] disabled:opacity-60"
       >
         {preview ? (
           <img src={preview} alt="" className="size-full object-cover" />
@@ -85,7 +85,7 @@ function UploadBox({
         type="button"
         disabled={disabled}
         onClick={() => ref.current?.click()}
-        className="mt-2 text-sm font-black text-[#17633e] hover:underline"
+        className="mt-2 text-sm font-black text-[#007cc2] hover:underline"
       >
         {preview || savedNote ? "Change" : "Upload"}
       </button>
@@ -143,8 +143,6 @@ function PlayerForm({
     e.preventDefault();
     const form = new FormData(e.currentTarget);
     if (!initial && !photo) return setError("Add the player's photo.");
-    if (!initial && !document)
-      return setError("Add the birth certificate or passport page.");
     setBusy(true);
     setError("");
     const body = {
@@ -166,9 +164,9 @@ function PlayerForm({
   return (
     <form
       onSubmit={save}
-      className="rounded-2xl border border-slate-200 p-4 sm:p-6"
+      className="rounded-3xl border border-[#cfe6f4] bg-[#f9fcfe] p-4 sm:p-6"
     >
-      <p className="text-lg font-black text-[#17633e]">
+      <p className="text-lg font-black text-[#007cc2]">
         {initial ? `Edit ${initial.fullName}` : `Player ${index}`}
       </p>
       <div className="mt-4 flex flex-wrap gap-6">
@@ -182,7 +180,7 @@ function PlayerForm({
           disabled={busy}
         />
         <UploadBox
-          label="Birth certificate or passport *"
+          label="Birth certificate or passport (optional)"
           hint="JPG, PNG or WEBP"
           icon={IdCard}
           preview={document}
@@ -248,7 +246,7 @@ function PlayerForm({
         <button
           type="submit"
           disabled={busy}
-          className="rounded-xl bg-[#17633e] px-6 py-2.5 font-bold text-white hover:bg-[#0f4d2f] disabled:opacity-60"
+          className="rounded-xl bg-[#007cc2] px-6 py-2.5 font-bold text-white transition hover:bg-[#006ba8] focus:outline-none focus-visible:ring-4 focus-visible:ring-[#007cc2]/30 disabled:opacity-60"
         >
           {busy ? "Saving…" : initial ? "Save changes" : "Save player"}
         </button>
@@ -353,11 +351,52 @@ function RosterPage() {
   return (
     <div className="min-h-screen bg-[#f4f7f8] text-[#102331]">
       <SiteHeader />
-      <main className="mx-auto max-w-4xl px-4 py-10 sm:px-9">
-        <Link href="/manage-request" className="text-sm font-bold text-[#007cc2] hover:underline">
-          ← My requests
-        </Link>
-        <h1 className="mt-3 text-3xl font-black tracking-tight sm:text-4xl">Squad</h1>
+      {user && profile && roster ? (
+        <div className="bg-[#007cc2] px-4 py-8 text-white sm:px-9">
+          <div className="mx-auto flex max-w-4xl flex-wrap items-end justify-between gap-5">
+            <div className="min-w-0">
+              <p className="text-xs font-bold uppercase tracking-[.18em] text-[#d0ee27]">
+                Team squad
+              </p>
+              <h1 className="mt-2 truncate text-3xl font-black tracking-tight sm:text-4xl">
+                {profile.name}
+              </h1>
+              <p className="mt-2 text-white/85">
+                {[profile.edition, profile.ageCategory, profile.coach.name && `Coach ${profile.coach.name}`]
+                  .filter(Boolean)
+                  .join(" · ") || "Add your age category and coach on the team profile."}
+              </p>
+              <Link
+                href="/team-profile"
+                className="mt-3 inline-block text-sm font-bold text-[#d0ee27] hover:underline"
+              >
+                Edit team details
+              </Link>
+            </div>
+            <div className="flex flex-wrap gap-2 text-sm font-semibold">
+              <span className="rounded-full bg-white/15 px-4 py-2">
+                {players.length} / {roster.limit} players
+              </span>
+              <span
+                className={`rounded-full px-4 py-2 ${
+                  roster.submittedAt ? "bg-[#d0ee27] font-black text-[#102331]" : "bg-white/15"
+                }`}
+              >
+                {roster.submittedAt ? "Submitted" : "Not submitted yet"}
+              </span>
+            </div>
+          </div>
+        </div>
+      ) : null}
+      <main className="mx-auto max-w-4xl px-4 py-8 sm:px-9">
+        {!(user && profile && roster) && (
+          <>
+            <Link href="/manage-request" className="text-sm font-bold text-[#007cc2] hover:underline">
+              ← My requests
+            </Link>
+            <h1 className="mt-3 text-3xl font-black tracking-tight sm:text-4xl">Team squad</h1>
+          </>
+        )}
 
         {!ready || (user && loading) ? (
           <p className="mt-8 text-slate-500" aria-busy="true">Loading…</p>
@@ -399,24 +438,14 @@ function RosterPage() {
 
             <section className="rounded-3xl bg-white p-5 shadow-sm sm:p-6">
               <p className="text-sm font-bold uppercase tracking-widest text-[#17633e]">
-                {profile.name}
+                Roster
               </p>
-              <p className="mt-1 text-slate-600">
-                {[profile.edition, profile.ageCategory, profile.coach.name && `Coach ${profile.coach.name}`]
-                  .filter(Boolean)
-                  .join(" · ") || "Add your age category and coach on the team profile."}
-              </p>
-              <Link href="/team-profile" className="mt-2 inline-block text-sm font-bold text-[#007cc2] hover:underline">
-                Edit team details
-              </Link>
-            </section>
-
-            <section className="rounded-3xl bg-white p-5 shadow-sm sm:p-6">
-              <h2 className="text-xl font-black">Players</h2>
+              <h2 className="mt-1 text-2xl font-black">Players</h2>
               <p className="mt-2 text-sm text-slate-600">
                 Every player needs a clear passport-size photo, printed on their ID card
-                and checked at the gate. Also required: a clear photo of the player&apos;s
-                birth certificate or passport page, used only to verify their age.
+                and checked at the gate. You can also add a clear photo of the
+                player&apos;s birth certificate or passport page. It is optional, used only
+                to verify their age, and never shown publicly.
               </p>
 
               {error && (
@@ -432,7 +461,7 @@ function RosterPage() {
                       <PlayerForm index={i + 1} initial={p} onSaved={saved} onCancel={() => setMode("idle")} />
                     </li>
                   ) : (
-                    <li key={p.id} className="flex flex-wrap items-center gap-4 rounded-2xl border border-slate-200 p-3 sm:p-4">
+                    <li key={p.id} className="flex flex-wrap items-center gap-4 rounded-2xl border border-slate-200 bg-white p-3 transition hover:border-[#7ab8dc] sm:p-4">
                       {p.photoUrl ? (
                         <img src={p.photoUrl} alt="" className="size-16 rounded-xl object-cover" />
                       ) : (
@@ -479,10 +508,10 @@ function RosterPage() {
                 <button
                   type="button"
                   onClick={() => setMode("new")}
-                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#8fc3a6] py-4 text-lg font-black text-[#17633e] hover:bg-[#f1f7f3]"
+                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#7ab8dc] py-4 text-lg font-black text-[#007cc2] transition hover:bg-[#f3f9fd]"
                 >
                   <Plus className="size-5" /> Add player
-                  <span className="rounded-full bg-slate-100 px-3 py-0.5 text-sm text-slate-700">
+                  <span className="rounded-full bg-[#e8f4fb] px-3 py-0.5 text-sm text-[#007cc2]">
                     {players.length} / {roster.limit}
                   </span>
                 </button>
@@ -494,17 +523,20 @@ function RosterPage() {
               )}
             </section>
 
-            <section className="rounded-3xl border-t-4 border-[#e9a800] bg-white p-5 shadow-sm sm:p-6">
-              <h2 className="text-xl font-black">Confirm &amp; submit</h2>
+            <section className="rounded-3xl bg-white p-5 shadow-sm sm:p-6">
+              <p className="text-sm font-bold uppercase tracking-widest text-[#17633e]">
+                Final step
+              </p>
+              <h2 className="mt-1 text-2xl font-black">Confirm &amp; submit</h2>
               <p className="mt-1 text-sm text-slate-500">
                 Players added: {players.length} / {roster.limit}
               </p>
-              <label className="mt-4 flex gap-3 rounded-2xl border border-[#f1deb0] bg-[#fffaf0] p-4 text-sm leading-6">
+              <label className="mt-4 flex gap-3 rounded-2xl border border-[#cfe6f4] bg-[#f3f9fd] p-4 text-sm leading-6">
                 <input
                   type="checkbox"
                   checked={consent}
                   onChange={(e) => setConsent(e.target.checked)}
-                  className="mt-1 size-5 shrink-0 accent-[#17633e]"
+                  className="mt-1 size-5 shrink-0 accent-[#007cc2]"
                 />
                 <span>{consentText(profile.ageCategory)}</span>
               </label>
@@ -512,7 +544,7 @@ function RosterPage() {
                 type="button"
                 onClick={submit}
                 disabled={!consent || players.length === 0 || busy || mode !== "idle"}
-                className="mt-4 h-14 w-full rounded-2xl bg-[#17633e] text-lg font-black text-white transition hover:bg-[#0f4d2f] disabled:cursor-not-allowed disabled:opacity-50"
+                className="mt-4 h-14 w-full rounded-xl bg-[#d0ee27] text-base font-black uppercase tracking-wide text-[#102331] transition hover:bg-[#c1df1b] focus:outline-none focus-visible:ring-4 focus-visible:ring-[#d0ee27]/60 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {busy ? "Submitting…" : roster.submittedAt ? "Submit again" : "Submit registration"}
               </button>

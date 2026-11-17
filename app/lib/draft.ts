@@ -20,6 +20,8 @@ export type DraftTraveller = {
   documentNumber: string;
   dietary: string;
   category: "adult" | "child" | "infant";
+  /** set when the traveller was picked from the team's saved squad */
+  playerId?: string;
 };
 
 export type Draft = {
@@ -74,6 +76,7 @@ export function normalizeDraft(raw: unknown): Draft | null {
         documentNumber: text(x.documentNumber),
         dietary: text(x.dietary),
         category,
+        ...(text(x.playerId) ? { playerId: text(x.playerId) } : {}),
       };
     }),
   };

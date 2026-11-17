@@ -11,7 +11,13 @@ import {
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CheckCircle2 } from "lucide-react";
-import { ApiError, createTeamRequest, saveServerDraft } from "../lib/api";
+import {
+  ApiError,
+  createTeamRequest,
+  getRoster,
+  saveServerDraft,
+  type Player,
+} from "../lib/api";
 import {
   clearLocalDraft,
   loadLocalDraft,
@@ -25,6 +31,8 @@ import {
 import { formatDateRange } from "../lib/format";
 import { useTeamSession } from "../lib/use-team-session";
 import SiteHeader from "../components/site-header";
+import SquadPicker from "../components/squad-picker";
+import { useHasSquad } from "../lib/use-team-squad";
 import SiteFooter from "../components/site-footer";
 
 type Step = "details" | "review" | "done";
@@ -101,6 +109,46 @@ function tripQuery(trip: DraftTrip) {
   }).toString();
 }
 
+function splitName(fullName: string) {
+  const parts = fullName.trim().split(/\s+/);
+  return parts.length === 1
+    ? { firstName: parts[0], lastName: "" }
+    : { firstName: parts.slice(0, -1).join(" "), lastName: parts[parts.length - 1] };
+}
+
+const isEmptySlot = (t: DraftTraveller) =>
+  !t.playerId && !t.firstName.trim() && !t.lastName.trim() && !t.documentNumber.trim();
+
+/** Adds a squad player: fills an empty adult slot, or adds a new adult. */
+function withPlayer(trip: DraftTrip, travellers: DraftTraveller[], player: Player) {
+  const traveller: DraftTraveller = {
+    ...emptyTraveller("adult"),
+    ...splitName(player.fullName),
+    playerId: player.id,
+  };
+  const slot = travellers.findIndex((t, i) => i < trip.adults && isEmptySlot(t));
+  if (slot >= 0)
+    return { trip, travellers: travellers.map((t, i) => (i === slot ? traveller : t)) };
+  const next = [...travellers];
+  next.splice(trip.adults, 0, traveller);
+  return { trip: { ...trip, adults: trip.adults + 1 }, travellers: next };
+}
+
+/** Removes a squad player; the trip shrinks with it (an empty slot stays if it was the only adult). */
+function withoutPlayer(trip: DraftTrip, travellers: DraftTraveller[], playerId: string) {
+  const index = travellers.findIndex((t) => t.playerId === playerId);
+  if (index < 0) return { trip, travellers };
+  const category = travellers[index].category;
+  if (category === "adult" && trip.adults <= 1)
+    return {
+      trip,
+      travellers: travellers.map((t, i) => (i === index ? emptyTraveller("adult") : t)),
+    };
+  const next = travellers.filter((_, i) => i !== index);
+  const key = category === "adult" ? "adults" : category === "child" ? "children" : "infants";
+  return { trip: { ...trip, [key]: trip[key] - 1 }, travellers: next };
+}
+
 function isComplete(draft: Draft) {
   return (
     draft.event.trim() !== "" &&
@@ -126,6 +174,21 @@ function RequestDetailsForm() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [reference, setReference] = useState("");
+  const [squad, setSquad] = useState<Player[]>([]);
+  const hasSquad = useHasSquad(user);
+
+  useEffect(() => {
+    if (!hasSquad) return;
+    let cancelled = false;
+    getRoster()
+      .then((r) => !cancelled && setSquad(r.players))
+      .catch(() => {
+        /* no squad: the normal form still works */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [hasSquad]);
 
   const lastSaved = useRef("");
   const saveChain = useRef<Promise<unknown>>(Promise.resolve());
@@ -159,10 +222,7 @@ function RequestDetailsForm() {
       let next: Draft | null = null;
       if (draft && (!urlTrip || sameTrip(urlTrip, draft.trip))) {
         nextTrip = draft.trip;
-        next = {
-          ...draft,
-          travellers: buildTravellers(draft.trip, draft.travellers),
-        };
+        next = { ...draft, travellers: buildTravellers(draft.trip, draft.travellers) };
       } else if (urlTrip) {
         nextTrip = urlTrip;
         next = {
@@ -199,7 +259,8 @@ function RequestDetailsForm() {
 
   // ---- autosave (the "cart") -----------------------------------------------
   const currentDraft = useCallback(
-    (): Draft | null => (trip ? { trip, event, contact, travellers } : null),
+    (): Draft | null =>
+      trip ? { trip, event, contact, travellers } : null,
     [trip, event, contact, travellers],
   );
 
@@ -236,6 +297,43 @@ function RequestDetailsForm() {
         i === index ? { ...item, [field]: value } : item,
       ),
     );
+
+  // ---- squad picker ---------------------------------------------------------
+  function applyTrip(nextTrip: DraftTrip, nextTravellers: DraftTraveller[]) {
+    setTrip(nextTrip);
+    setTravellers(nextTravellers);
+    // Keep the address bar in step so a reload doesn't restore the old headcount.
+    router.replace(`/request-details?${tripQuery(nextTrip)}`, { scroll: false });
+  }
+  const squadClasses = Object.fromEntries(
+    travellers.filter((t) => t.playerId).map((t) => [t.playerId as string, t.type]),
+  );
+  function toggleSquadPlayer(player: Player) {
+    if (!trip) return;
+    const result = player.id in squadClasses
+      ? withoutPlayer(trip, travellers, player.id)
+      : withPlayer(trip, travellers, player);
+    applyTrip(result.trip, result.travellers);
+  }
+  function selectAllSquad() {
+    if (!trip) return;
+    let state = { trip, travellers };
+    for (const p of squad)
+      if (!(p.id in squadClasses)) state = withPlayer(state.trip, state.travellers, p);
+    applyTrip(state.trip, state.travellers);
+  }
+  function clearSquad() {
+    if (!trip) return;
+    let state = { trip, travellers };
+    for (const p of squad)
+      if (p.id in squadClasses) state = withoutPlayer(state.trip, state.travellers, p.id);
+    applyTrip(state.trip, state.travellers);
+  }
+  function setSquadClass(player: Player, type: string) {
+    setTravellers((current) =>
+      current.map((t) => (t.playerId === player.id ? { ...t, type } : t)),
+    );
+  }
 
   // ---- continue to review ---------------------------------------------------
   function toReview(e: FormEvent<HTMLFormElement>) {
@@ -416,6 +514,16 @@ function RequestDetailsForm() {
             <p className="mt-1 text-xs text-slate-500">
               Select a class for each traveller to support rooming-list pricing.
             </p>
+            {squad.length > 0 && (
+              <SquadPicker
+                players={squad}
+                classes={squadClasses}
+                onToggle={toggleSquadPlayer}
+                onClass={setSquadClass}
+                onSelectAll={selectAllSquad}
+                onClear={clearSquad}
+              />
+            )}
             <div className="mt-4 space-y-4">
               {travellers.map((traveller, index) => (
                 <article
@@ -432,6 +540,11 @@ function RequestDetailsForm() {
                         : traveller.category === "child"
                           ? `Child ${index - trip.adults + 1}`
                           : `Infant ${index - trip.adults - trip.children + 1}`}
+                      {traveller.playerId && (
+                        <span className="rounded-full bg-[#eaf5ee] px-2.5 py-0.5 text-xs font-bold text-[#17633e]">
+                          From squad
+                        </span>
+                      )}
                     </h3>
                     <select
                       aria-label="Traveller class"
@@ -542,10 +655,7 @@ function RequestDetailsForm() {
           </section>
 
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <Link
-              href="/#book"
-              className="font-bold text-[#007cc2] hover:underline"
-            >
+            <Link href="/#book" className="font-bold text-[#007cc2] hover:underline">
               ← Edit trip
             </Link>
             <button

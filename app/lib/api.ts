@@ -160,9 +160,31 @@ export function updateStoredUser(patch: Partial<TeamUser>) {
   sessionStorage.setItem(USER_KEY, JSON.stringify({ ...current, ...patch }));
   announce();
 }
+// Whether this team's sport has a squad, remembered for the session so the
+// header doesn't ask the server on every page.
+const SQUAD_KEY = "sportinuity_team_squad";
+export function getCachedHasSquad(teamId?: string): boolean | null {
+  if (typeof window === "undefined" || !teamId) return null;
+  try {
+    const stored = JSON.parse(sessionStorage.getItem(SQUAD_KEY) || "null");
+    return stored && stored.teamId === teamId ? !!stored.value : null;
+  } catch {
+    return null;
+  }
+}
+export function setCachedHasSquad(teamId: string | undefined, value: boolean) {
+  if (typeof window === "undefined" || !teamId) return;
+  try {
+    sessionStorage.setItem(SQUAD_KEY, JSON.stringify({ teamId, value }));
+  } catch {
+    /* ignore */
+  }
+}
+
 export function clearTeamSession() {
   sessionStorage.removeItem(TOKEN_KEY);
   sessionStorage.removeItem(USER_KEY);
+  sessionStorage.removeItem(SQUAD_KEY);
   announce();
 }
 
@@ -229,7 +251,9 @@ export async function getTeamSession() {
 
 // ---- team profile --------------------------------------------------------
 export async function getTeamProfile() {
-  return (await request<{ data: TeamProfile }>("/api/team/profile")).data;
+  const profile = (await request<{ data: TeamProfile }>("/api/team/profile")).data;
+  setCachedHasSquad(profile.id, profile.isTeamSport);
+  return profile;
 }
 export async function updateTeamProfile(patch: {
   name?: string;
@@ -250,6 +274,7 @@ export async function updateTeamProfile(patch: {
     name: result.data.admin.name,
     logoPath: result.data.logoPath,
   });
+  setCachedHasSquad(result.data.id, result.data.isTeamSport);
   return result.data;
 }
 

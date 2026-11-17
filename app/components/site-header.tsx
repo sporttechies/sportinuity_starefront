@@ -10,10 +10,12 @@ import {
   LogOut,
   Menu,
   UserRound,
+  Users,
   X,
 } from "lucide-react";
 import { clearTeamSession } from "../lib/api";
 import { useTeamSession } from "../lib/use-team-session";
+import { useHasSquad } from "../lib/use-team-squad";
 import TeamAvatar from "./team-avatar";
 
 /**
@@ -36,6 +38,8 @@ const requestsLink = {
   icon: ClipboardList,
 };
 
+const squadLink = { label: "Team squad", href: "/team-roster", icon: Users };
+
 function isActive(pathname: string, href: string) {
   const path = href.split("#")[0] || "/";
   return path === "/" ? pathname === "/" : pathname.startsWith(path);
@@ -47,6 +51,7 @@ export default function SiteHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const { user } = useTeamSession();
+  const hasSquad = useHasSquad(user);
   const accountRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
 
@@ -108,6 +113,15 @@ export default function SiteHeader() {
                 <requestsLink.icon className="size-[18px]" />
                 {requestsLink.label}
               </Link>
+              {hasSquad && (
+                <Link
+                  href={squadLink.href}
+                  className="inline-flex items-center gap-2 text-sm font-semibold text-[#007cc2] transition hover:text-[#006ba8]"
+                >
+                  <squadLink.icon className="size-[18px]" />
+                  {squadLink.label}
+                </Link>
+              )}
               <div className="relative" ref={accountRef}>
                 <button
                   type="button"
@@ -136,6 +150,15 @@ export default function SiteHeader() {
                     >
                       My requests
                     </Link>
+                    {hasSquad && (
+                      <Link
+                        role="menuitem"
+                        href={squadLink.href}
+                        className="block px-4 py-2.5 text-sm font-semibold hover:bg-slate-50"
+                      >
+                        {squadLink.label}
+                      </Link>
+                    )}
                     <Link
                       role="menuitem"
                       href="/team-profile"
@@ -259,6 +282,16 @@ export default function SiteHeader() {
                     <ClipboardList className="size-5 text-[#007cc2]" />
                     My requests
                   </Link>
+                  {hasSquad && (
+                    <Link
+                      href={squadLink.href}
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-3 rounded-lg px-1 py-3 text-base font-semibold hover:bg-slate-50"
+                    >
+                      <Users className="size-5 text-[#007cc2]" />
+                      {squadLink.label}
+                    </Link>
+                  )}
                   <Link
                     href="/team-profile"
                     onClick={() => setMenuOpen(false)}
