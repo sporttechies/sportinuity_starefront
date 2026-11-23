@@ -458,3 +458,129 @@ export async function openPlayerDocument(id: string) {
     throw error;
   }
 }
+
+// ---- rooming ------------------------------------------------------------------
+export type TeamRoomType = "single" | "double" | "twin" | "triple" | "quad" | "custom";
+
+export type TeamRoomingTraveller = {
+  id: string;
+  index: number;
+  category: string;
+  firstName: string;
+  lastName: string;
+  type: string;
+};
+
+export type TeamRooming = {
+  reference: string;
+  status: "draft" | "final";
+  finalizedAt: string | null;
+  canPropose: boolean;
+  checkIn: string | null;
+  checkOut: string | null;
+  travellers: TeamRoomingTraveller[];
+  proposals: { id: string; roomType: TeamRoomType | null; travellerIds: string[]; note: string | null }[];
+  hotel: { name: string; description: string | null } | null;
+  rooms: {
+    id: string;
+    label: string;
+    roomType: TeamRoomType;
+    capacity: number;
+    notes: string | null;
+    occupants: TeamRoomingTraveller[];
+  }[];
+  unassigned: TeamRoomingTraveller[];
+};
+
+export async function getRooming(reference: string) {
+  return (
+    await request<{ data: TeamRooming }>(`/api/team/requests/${encodeURIComponent(reference)}/rooming`)
+  ).data;
+}
+
+export async function saveRoommates(
+  reference: string,
+  groups: { travellerIds: string[]; roomType?: TeamRoomType | null; note?: string | null }[],
+) {
+  return (
+    await request<{ data: TeamRooming }>(`/api/team/requests/${encodeURIComponent(reference)}/roommates`, {
+      method: "PUT",
+      body: JSON.stringify({ groups }),
+    })
+  ).data;
+}
+
+export async function openRoomingPdf(reference: string) {
+  // Open the tab first so the browser doesn't treat it as a pop-up.
+  const tab = window.open("", "_blank");
+  try {
+    let response: Response;
+    try {
+      response = await fetch(`${API_URL}/api/team/requests/${encodeURIComponent(reference)}/rooming/pdf`, {
+        headers: { Authorization: `Bearer ${getTeamToken()}` },
+      });
+    } catch {
+      throw new ApiError("We couldn't reach the server. Check your connection and try again.", 0);
+    }
+    if (!response.ok) {
+      if (response.status === 401) clearTeamSession();
+      const data = await response.json().catch(() => ({}));
+      throw new ApiError(data.message || "Could not open the rooming list", response.status);
+    }
+    const url = URL.createObjectURL(await response.blob());
+    if (tab) tab.location.href = url;
+    else window.location.href = url;
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (error) {
+    tab?.close();
+    throw error;
+  }
+}
+
+// ---- meals --------------------------------------------------------------------
+export type TeamMealPlan = {
+  reference: string;
+  checkIn: string | null;
+  checkOut: string | null;
+  travellerCount: number;
+  meals: {
+    id: string;
+    date: string;
+    type: "breakfast" | "lunch" | "dinner" | "snack" | "packed";
+    time: string | null;
+    venue: string | null;
+    headcount: number | null;
+    menu: string | null;
+  }[];
+  dietary: { none: number; groups: { label: string; count: number; travellers: { id: string; name: string }[] }[] };
+};
+
+export async function getMeals(reference: string) {
+  return (await request<{ data: TeamMealPlan }>(`/api/team/requests/${encodeURIComponent(reference)}/meals`)).data;
+}
+
+export async function openMealsPdf(reference: string) {
+  const tab = window.open("", "_blank");
+  try {
+    let response: Response;
+    try {
+      response = await fetch(`${API_URL}/api/team/requests/${encodeURIComponent(reference)}/meals/pdf`, {
+        headers: { Authorization: `Bearer ${getTeamToken()}` },
+      });
+    } catch {
+      throw new ApiError("We couldn't reach the server. Check your connection and try again.", 0);
+    }
+    if (!response.ok) {
+      if (response.status === 401) clearTeamSession();
+      const data = await response.json().catch(() => ({}));
+      throw new ApiError(data.message || "Could not open the meal plan", response.status);
+    }
+    const url = URL.createObjectURL(await response.blob());
+    if (tab) tab.location.href = url;
+    else window.location.href = url;
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (error) {
+    tab?.close();
+    throw error;
+  }
+}
