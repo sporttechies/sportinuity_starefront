@@ -17,7 +17,9 @@ import SiteFooter from "../../components/site-footer";
 import StatusBadge from "../../components/status-badge";
 import TeamInvoices from "../../components/team-invoices";
 import TeamRoomingSection from "../../components/team-rooming";
+import TeamMessages from "../../components/team-messages";
 import TeamMeals from "../../components/team-meals";
+import TeamTransportSection from "../../components/team-transport";
 
 const EVENT_LABELS: Record<string, string> = {
   created: "Request submitted",
@@ -28,6 +30,7 @@ const EVENT_LABELS: Record<string, string> = {
   invoice_voided: "Invoice cancelled",
   rooming_finalised: "Rooming list confirmed",
   meals_confirmed: "Meal plan confirmed",
+  transport_confirmed: "Transport confirmed",
 };
 
 function eventLabel(e: { action: string; toStatus: string | null }) {
@@ -188,11 +191,15 @@ export default function RequestDetailPage() {
               </section>
             )}
 
+            <TeamMessages reference={data.reference} />
+
             <TeamInvoices reference={data.reference} />
 
             <TeamRoomingSection reference={data.reference} />
 
             <TeamMeals reference={data.reference} />
+
+            <TeamTransportSection reference={data.reference} />
 
             {data.events && data.events.length > 0 && (
               <section className="rounded-3xl bg-white p-5 shadow-sm sm:p-6">

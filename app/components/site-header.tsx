@@ -16,6 +16,7 @@ import {
 import { clearTeamSession } from "../lib/api";
 import { useTeamSession } from "../lib/use-team-session";
 import { useHasSquad } from "../lib/use-team-squad";
+import { useUnreadMessages } from "../lib/use-unread-messages";
 import TeamAvatar from "./team-avatar";
 
 /**
@@ -52,6 +53,7 @@ export default function SiteHeader() {
   const [accountOpen, setAccountOpen] = useState(false);
   const { user } = useTeamSession();
   const hasSquad = useHasSquad(user);
+  const unread = useUnreadMessages(user).total;
   const accountRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
 
@@ -112,6 +114,11 @@ export default function SiteHeader() {
               >
                 <requestsLink.icon className="size-[18px]" />
                 {requestsLink.label}
+                {unread > 0 && (
+                  <span title={`${unread} unread message${unread === 1 ? "" : "s"}`} className="ml-1.5 rounded-full bg-[#d0ee27] px-1.5 py-0.5 text-[10px] font-black text-[#102331]">
+                    {unread}
+                  </span>
+                )}
               </Link>
               {hasSquad && (
                 <Link
@@ -149,6 +156,11 @@ export default function SiteHeader() {
                       className="block px-4 py-2.5 text-sm font-semibold hover:bg-slate-50"
                     >
                       My requests
+                      {unread > 0 && (
+                        <span title={`${unread} unread message${unread === 1 ? "" : "s"}`} className="ml-1.5 rounded-full bg-[#d0ee27] px-1.5 py-0.5 text-[10px] font-black text-[#102331]">
+                          {unread}
+                        </span>
+                )}
                     </Link>
                     {hasSquad && (
                       <Link
@@ -281,6 +293,11 @@ export default function SiteHeader() {
                   >
                     <ClipboardList className="size-5 text-[#007cc2]" />
                     My requests
+                    {unread > 0 && (
+                      <span title={`${unread} unread message${unread === 1 ? "" : "s"}`} className="ml-1.5 rounded-full bg-[#d0ee27] px-1.5 py-0.5 text-[10px] font-black text-[#102331]">
+                        {unread}
+                      </span>
+                )}
                   </Link>
                   {hasSquad && (
                     <Link

@@ -10,6 +10,7 @@ import {
 import { STATUS_LABELS } from "../lib/constants";
 import { formatDate, formatDateRange } from "../lib/format";
 import { useTeamSession } from "../lib/use-team-session";
+import { useUnreadMessages } from "../lib/use-unread-messages";
 import SiteHeader from "../components/site-header";
 import SiteFooter from "../components/site-footer";
 import PageHero from "../components/page-hero";
@@ -30,6 +31,7 @@ const FILTERS = [
 
 export default function ManageRequestPage() {
   const { ready, user } = useTeamSession();
+  const unread = useUnreadMessages(user);
   const [status, setStatus] = useState<string>("all");
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
@@ -201,6 +203,11 @@ export default function ManageRequestPage() {
                       <div className="min-w-0">
                         <p className="font-black">
                           {r.reference}{" "}
+                          {unread.byRef[r.reference] > 0 && (
+                            <span className="mr-1 rounded-full bg-[#d0ee27] px-2 py-0.5 text-[11px] font-black text-[#102331]">
+                              {unread.byRef[r.reference]} new message{unread.byRef[r.reference] === 1 ? "" : "s"}
+                            </span>
+                          )}
                           <span className="font-semibold text-slate-500">
                             · {r.event}
                           </span>

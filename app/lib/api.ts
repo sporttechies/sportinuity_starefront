@@ -584,3 +584,87 @@ export async function openMealsPdf(reference: string) {
     throw error;
   }
 }
+
+// ---- transport ----------------------------------------------------------------
+export type TeamTransportLeg = {
+  id: string;
+  mode: "flight" | "transfer" | "coach" | "train" | "ferry" | "other";
+  from: string;
+  to: string;
+  departDate: string;
+  departTime: string | null;
+  arriveDate: string | null;
+  arriveTime: string | null;
+  carrier: string | null;
+  bookingReference: string | null;
+  vehicle: string | null;
+  driverName: string | null;
+  driverPhone: string | null;
+  meetingPoint: string | null;
+  passengerCount: number;
+  passengers: string[] | null;
+};
+
+export type TeamTransport = { reference: string; travellerCount: number; legs: TeamTransportLeg[] };
+
+export async function getTransport(reference: string) {
+  return (await request<{ data: TeamTransport }>(`/api/team/requests/${encodeURIComponent(reference)}/transport`)).data;
+}
+
+export async function openTransportPdf(reference: string) {
+  const tab = window.open("", "_blank");
+  try {
+    let response: Response;
+    try {
+      response = await fetch(`${API_URL}/api/team/requests/${encodeURIComponent(reference)}/transport/pdf`, {
+        headers: { Authorization: `Bearer ${getTeamToken()}` },
+      });
+    } catch {
+      throw new ApiError("We couldn't reach the server. Check your connection and try again.", 0);
+    }
+    if (!response.ok) {
+      if (response.status === 401) clearTeamSession();
+      const data = await response.json().catch(() => ({}));
+      throw new ApiError(data.message || "Could not open the transport plan", response.status);
+    }
+    const url = URL.createObjectURL(await response.blob());
+    if (tab) tab.location.href = url;
+    else window.location.href = url;
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (error) {
+    tab?.close();
+    throw error;
+  }
+}
+
+// ---- messages -----------------------------------------------------------------
+export type TeamMessage = {
+  id: string;
+  from: "manager" | "team";
+  mine: boolean;
+  senderName: string;
+  body: string;
+  read: boolean;
+  createdAt: string;
+};
+
+export async function getMessages(reference: string) {
+  return (
+    await request<{ data: { reference: string; messages: TeamMessage[] } }>(
+      `/api/team/requests/${encodeURIComponent(reference)}/messages`,
+    )
+  ).data;
+}
+
+export async function postMessage(reference: string, body: string) {
+  return (
+    await request<{ data: { reference: string; messages: TeamMessage[] } }>(
+      `/api/team/requests/${encodeURIComponent(reference)}/messages`,
+      { method: "POST", body: JSON.stringify({ body }) },
+    )
+  ).data;
+}
+
+export async function getUnreadMessages() {
+  return request<{ data: { reference: string; count: number }[]; total: number }>("/api/team/messages/unread");
+}
