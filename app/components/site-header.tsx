@@ -29,6 +29,7 @@ import TeamAvatar from "./team-avatar";
 
 const navLinks = [
   { label: "Plan travel", href: "/#book", color: "text-[#007cc2]" },
+  { label: "Trips", href: "/travel", color: "text-[#17633e]" },
   { label: "Sports services", href: "/services", color: "text-[#17633e]" },
   { label: "Travel info", href: "/travel-info", color: "text-slate-600" },
 ];
@@ -43,7 +44,7 @@ const squadLink = { label: "Team squad", href: "/team-roster", icon: Users };
 
 function isActive(pathname: string, href: string) {
   const path = href.split("#")[0] || "/";
-  return path === "/" ? pathname === "/" : pathname.startsWith(path);
+  return path === "/" ? pathname === "/" : pathname === path || pathname.startsWith(`${path}/`);
 }
 
 export default function SiteHeader() {

@@ -108,10 +108,15 @@ export type Player = {
   hasDocument: boolean;
 };
 
+export type RosterStatus = "draft" | "submitted" | "approved" | "changes_requested";
+
 export type Roster = {
   limit: number;
   players: Player[];
   submittedAt: string | null;
+  status: RosterStatus;
+  reviewNote: string | null;
+  reviewedAt: string | null;
 };
 
 export class ApiError extends Error {
@@ -434,7 +439,7 @@ export async function deletePlayer(id: string) {
 }
 export async function submitRoster() {
   return (
-    await request<{ data: { submittedAt: string } }>("/api/team/roster/submit", {
+    await request<{ data: { submittedAt: string; status: RosterStatus } }>("/api/team/roster/submit", {
       method: "POST",
       body: JSON.stringify({ consent: true }),
     })
@@ -667,4 +672,127 @@ export async function postMessage(reference: string, body: string) {
 
 export async function getUnreadMessages() {
   return request<{ data: { reference: string; count: number }[]; total: number }>("/api/team/messages/unread");
+}
+
+// ---- Sports Travel (public: no login needed) ----------------------------------------
+export type TripAudience = "fans" | "groups" | "organisers";
+export type CustomerType = "fan" | "group" | "organiser";
+
+export type PublicTrip = {
+  slug: string;
+  title: string;
+  eventName: string | null;
+  destination: string;
+  country: string | null;
+  startDate: string;
+  endDate: string;
+  summary: string | null;
+  audiences: TripAudience[];
+  priceCents: number;
+  singleSupplementCents: number;
+  currency: string;
+  bookingDeadline: string | null;
+  coverImageUrl: string | null;
+  seatsLeft: number | null;
+  bookingOpen: boolean;
+};
+
+export type PublicTripDetail = PublicTrip & {
+  description: string | null;
+  inclusions: string[];
+  exclusions: string | null;
+  itinerary: { dayNumber: number; kind: string; title: string; details: string | null; startTime: string | null }[];
+};
+
+export type TripBookingInput = {
+  customerType: CustomerType;
+  contactName: string;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  organisation: string | null;
+  notes: string | null;
+  travellers: {
+    firstName: string;
+    lastName: string;
+    category: "adult" | "child";
+    documentNumber: string | null;
+    dietary: string | null;
+    singleRoom: boolean;
+  }[];
+};
+
+export type MyTripBooking = {
+  reference: string;
+  status: "pending" | "confirmed" | "completed" | "cancelled";
+  customerType: CustomerType;
+  package: { title: string; slug: string; destination: string; eventName: string | null; startDate: string; endDate: string };
+  contactName: string;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  organisation: string | null;
+  currency: string;
+  seats: number;
+  singleRooms: number;
+  totalCents: number;
+  notes: string | null;
+  cancelReason: string | null;
+  createdAt: string;
+  invoice: { number: string; status: "issued" | "paid" | "void"; issuedAt: string; dueDate: string | null; paidAt: string | null } | null;
+  travellers: { firstName: string; lastName: string; category: string; singleRoom: boolean; dietary: string | null }[];
+};
+
+const travelJson = (body: unknown) => JSON.stringify(body);
+
+export async function listTrips(params: { audience?: string; q?: string } = {}) {
+  const qs = new URLSearchParams();
+  if (params.audience) qs.set("audience", params.audience);
+  if (params.q) qs.set("q", params.q);
+  return (await request<{ data: PublicTrip[] }>(`/api/public/travel/trips${qs.toString() ? `?${qs}` : ""}`)).data;
+}
+
+export async function getTrip(slug: string) {
+  return (await request<{ data: PublicTripDetail }>(`/api/public/travel/trips/${encodeURIComponent(slug)}`)).data;
+}
+
+export async function bookTrip(slug: string, body: TripBookingInput) {
+  return (
+    await request<{ data: { reference: string; totalCents: number; currency: string; seats: number } }>(
+      `/api/public/travel/trips/${encodeURIComponent(slug)}/bookings`,
+      { method: "POST", body: travelJson(body) },
+    )
+  ).data;
+}
+
+export async function lookupTripBooking(reference: string, contact: string) {
+  return (
+    await request<{ data: MyTripBooking }>("/api/public/travel/bookings/lookup", {
+      method: "POST",
+      body: travelJson({ reference, contact }),
+    })
+  ).data;
+}
+
+export async function downloadTripInvoice(reference: string, contact: string, number: string) {
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}/api/public/travel/bookings/lookup/invoice.pdf`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: travelJson({ reference, contact }),
+    });
+  } catch {
+    throw new ApiError("We couldn't reach the server. Check your connection and try again.", 0);
+  }
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new ApiError(data.message || "Could not download the invoice", response.status);
+  }
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `${number}.pdf`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }

@@ -34,3 +34,8 @@ export function formatDateTime(value?: string | null): string {
     minute: "2-digit",
   });
 }
+
+/** Amounts are stored in cents; show them with the currency code, e.g. "USD 1,250.00". */
+export function formatMoney(cents: number, currency: string): string {
+  return `${currency} ${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}

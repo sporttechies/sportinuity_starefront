@@ -35,6 +35,13 @@ function safeNext(value: string | null) {
 const USE_OF_DATA =
   "the collection of their information and the publication of their names, photos and match statistics. Dates of birth are used only to check age eligibility and are never shown publicly.";
 
+const STATUS_LABELS: Record<Roster["status"], string> = {
+  draft: "Not submitted yet",
+  submitted: "Waiting for review",
+  approved: "Approved",
+  changes_requested: "Changes requested",
+};
+
 /** Guardian consent only where players are minors; adults consent for themselves. */
 function consentText(ageCategory: string | null) {
   const under = /^Under (\d+)/.exec(ageCategory || "");
@@ -300,6 +307,16 @@ function RosterPage() {
   const players = roster?.players ?? [];
   const full = roster ? players.length >= roster.limit : false;
 
+  // Editing after submission reopens the squad on the server, so pick up the new status.
+  async function refreshStatus() {
+    try {
+      const r = await getRoster();
+      setRoster((cur) => (cur ? { ...cur, status: r.status, reviewNote: r.reviewNote, reviewedAt: r.reviewedAt, submittedAt: r.submittedAt } : cur));
+    } catch {
+      /* the badge will catch up on the next load */
+    }
+  }
+
   function saved(p: Player) {
     setRoster((r) =>
       r
@@ -312,6 +329,7 @@ function RosterPage() {
         : r,
     );
     setMode("idle");
+    refreshStatus();
   }
 
   async function remove(p: Player) {
@@ -320,6 +338,7 @@ function RosterPage() {
     try {
       await deletePlayer(p.id);
       setRoster((r) => (r ? { ...r, players: r.players.filter((x) => x.id !== p.id) } : r));
+      refreshStatus();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not remove the player.");
     }
@@ -339,7 +358,8 @@ function RosterPage() {
     setError("");
     try {
       const result = await submitRoster();
-      setRoster((r) => (r ? { ...r, submittedAt: result.submittedAt } : r));
+      setRoster((r) => (r ? { ...r, submittedAt: result.submittedAt, status: result.status, reviewNote: null, reviewedAt: null } : r));
+      setConsent(false);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not submit.");
@@ -379,10 +399,14 @@ function RosterPage() {
               </span>
               <span
                 className={`rounded-full px-4 py-2 ${
-                  roster.submittedAt ? "bg-[#d0ee27] font-black text-[#102331]" : "bg-white/15"
+                  roster.status === "approved" || roster.status === "submitted"
+                    ? "bg-[#d0ee27] font-black text-[#102331]"
+                    : roster.status === "changes_requested"
+                      ? "bg-[#fde8e8] font-black text-[#b42318]"
+                      : "bg-white/15"
                 }`}
               >
-                {roster.submittedAt ? "Submitted" : "Not submitted yet"}
+                {STATUS_LABELS[roster.status]}
               </span>
             </div>
           </div>
@@ -423,16 +447,42 @@ function RosterPage() {
           </div>
         ) : (
           <div className="mt-4 space-y-6">
-            {roster.submittedAt && (
-              <div role="status" className="rounded-2xl bg-[#eaf5ee] p-5 text-[#1c673e]">
-                <p className="font-black">Squad submitted</p>
+            {roster.status === "changes_requested" && (
+              <div role="alert" className="rounded-2xl bg-[#fde8e8] p-5 text-[#b42318]">
+                <p className="font-black">We need a few changes to your squad</p>
+                {roster.reviewNote && <p className="mt-1 whitespace-pre-wrap text-sm">{roster.reviewNote}</p>}
+                <p className="mt-2 text-sm">Update your players below, then submit the squad again.</p>
+              </div>
+            )}
+            {roster.status === "submitted" && (
+              <div role="status" className="rounded-2xl bg-[#fff9ec] p-5 text-[#7a5200]">
+                <p className="font-black">Squad submitted. We&apos;re reviewing it.</p>
                 <p className="mt-1 text-sm">
-                  Sent on {formatDateTime(roster.submittedAt)}. You can still add or
-                  correct players; our team will review them.
+                  Sent on {roster.submittedAt ? formatDateTime(roster.submittedAt) : "—"}. We&apos;ll email you once it&apos;s approved or if we need changes.
+                  If you change a player now, you&apos;ll need to submit again.
                 </p>
                 <Link href={next} className="mt-3 inline-block font-bold underline">
                   Continue
                 </Link>
+              </div>
+            )}
+            {roster.status === "approved" && (
+              <div role="status" className="rounded-2xl bg-[#eaf5ee] p-5 text-[#1c673e]">
+                <p className="font-black">Squad approved</p>
+                <p className="mt-1 text-sm">
+                  {roster.reviewedAt ? `Approved on ${formatDateTime(roster.reviewedAt)}. ` : ""}
+                  {roster.reviewNote ? `Note from our team: ${roster.reviewNote} ` : ""}
+                  If you change a player, you&apos;ll need to submit the squad again.
+                </p>
+                <Link href={next} className="mt-3 inline-block font-bold underline">
+                  Continue
+                </Link>
+              </div>
+            )}
+            {roster.status === "draft" && roster.submittedAt && (
+              <div role="status" className="rounded-2xl bg-[#fff9ec] p-5 text-[#7a5200]">
+                <p className="font-black">You&apos;ve changed your squad since it was submitted</p>
+                <p className="mt-1 text-sm">Submit it again below so we can review the latest version.</p>
               </div>
             )}
 
@@ -543,10 +593,18 @@ function RosterPage() {
               <button
                 type="button"
                 onClick={submit}
-                disabled={!consent || players.length === 0 || busy || mode !== "idle"}
+                disabled={!consent || players.length === 0 || busy || mode !== "idle" || roster.status === "submitted"}
                 className="mt-4 h-14 w-full rounded-xl bg-[#d0ee27] text-base font-black uppercase tracking-wide text-[#102331] transition hover:bg-[#c1df1b] focus:outline-none focus-visible:ring-4 focus-visible:ring-[#d0ee27]/60 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {busy ? "Submitting…" : roster.submittedAt ? "Submit again" : "Submit registration"}
+                {busy
+                  ? "Submitting…"
+                  : roster.status === "submitted"
+                    ? "Waiting for our review"
+                    : roster.status === "changes_requested"
+                      ? "Resubmit squad"
+                      : roster.submittedAt
+                        ? "Submit again"
+                        : "Submit registration"}
               </button>
               {mode !== "idle" && players.length > 0 && (
                 <p className="mt-2 text-xs text-slate-500">Save or cancel the open player form first.</p>
