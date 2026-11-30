@@ -223,11 +223,13 @@ function RequestDetailsForm() {
       if (draft && (!urlTrip || sameTrip(urlTrip, draft.trip))) {
         nextTrip = draft.trip;
         next = { ...draft, travellers: buildTravellers(draft.trip, draft.travellers) };
+        // Arriving from an event page: fill in the event name if the saved draft doesn't have one yet.
+        if (urlTrip && !next.event.trim()) next.event = (params.get("event") || "").slice(0, 160);
       } else if (urlTrip) {
         nextTrip = urlTrip;
         next = {
           trip: urlTrip,
-          event: "",
+          event: (params.get("event") || "").slice(0, 160),
           contact: draft?.contact ?? { name: "", email: "", phone: "" },
           travellers: buildTravellers(urlTrip),
         };

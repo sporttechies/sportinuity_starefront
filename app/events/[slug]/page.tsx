@@ -12,6 +12,20 @@ import SiteFooter from "../../components/site-footer";
 import PageHero from "../../components/page-hero";
 import EventTicketForm from "../../components/event-ticket-form";
 
+/** Query for /request-details so a team request starts with the event, place and dates already filled in. */
+function teamRequestQuery(e: PublicEventDetail) {
+  return new URLSearchParams({
+    from: "",
+    destination: [e.city, e.country ? countryName(e.country) : ""].filter(Boolean).join(", "),
+    departure: e.startDate,
+    returnDate: e.endDate,
+    adults: "1",
+    children: "0",
+    infants: "0",
+    event: e.title,
+  }).toString();
+}
+
 export default function EventPage() {
   const { slug } = useParams<{ slug: string }>();
   const [event, setEvent] = useState<PublicEventDetail | null>(null);
@@ -100,16 +114,34 @@ export default function EventPage() {
                   </div>
                 )}
 
+                {!event.cancelled && (
+                <div className="rounded-2xl bg-[#102331] p-6 text-white shadow-sm sm:p-7">
+                  <h2 className="text-xl font-black">Travelling with a team or group?</h2>
+                  <p className="mt-2 text-white/80">
+                    Tell us who is travelling and we&apos;ll plan flights, stay and transport to {event.title}. We fill in the event and dates for you.
+                  </p>
+                  <Link href={`/request-details?${teamRequestQuery(event)}`} className="mt-4 inline-block rounded-xl bg-[#d0ee27] px-6 py-3 font-black uppercase tracking-wide text-[#102331] hover:bg-[#c1df1b]">
+                    Plan team travel
+                  </Link>
+                </div>
+                )}
+
                 {event.services.length > 0 && (
                   <div className="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200 sm:p-7">
                     <h2 className="text-xl font-black">We can help with</h2>
                     <ul className="mt-4 flex flex-wrap gap-2">
-                      {event.services.map((s) => (
-                        <li key={s} className="rounded-full bg-[#eaf5ee] px-4 py-1.5 text-sm font-bold text-[#17633e]">{EVENT_SERVICES[s] ?? s}</li>
-                      ))}
+                      {event.services.map((s) => {
+                        const cls = "rounded-full bg-[#eaf5ee] px-4 py-1.5 text-sm font-bold text-[#17633e]";
+                        // Merchandise has no page yet, so it is shown as a label only.
+                        return s === "merchandise" ? (
+                          <li key={s} className={cls}>{EVENT_SERVICES[s]}</li>
+                        ) : (
+                          <li key={s}><Link href="/services" className={`${cls} inline-block hover:bg-[#d9eee1]`}>{EVENT_SERVICES[s] ?? s}</Link></li>
+                        );
+                      })}
                     </ul>
                     <p className="mt-4 text-sm text-slate-600">
-                      Going with a team or group? <Link href="/#book" className="font-bold text-[#007cc2] hover:underline">Tell us what you need</Link> and mention {event.title}.
+                      See <Link href="/services" className="font-bold text-[#007cc2] hover:underline">our sports services</Link>, or <Link href={`/request-details?${teamRequestQuery(event)}`} className="font-bold text-[#007cc2] hover:underline">send us a request</Link> for {event.title}.
                     </p>
                   </div>
                 )}
