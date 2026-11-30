@@ -796,3 +796,283 @@ export async function downloadTripInvoice(reference: string, contact: string, nu
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
+
+// ---- Events marketplace (public: no login needed) --------------------------------------
+export type PublicEvent = {
+  slug: string;
+  title: string;
+  category: string;
+  sport: string | null;
+  venue: string | null;
+  city: string;
+  country: string | null;
+  startDate: string;
+  endDate: string;
+  startTime: string | null;
+  summary: string | null;
+  coverImageUrl: string | null;
+  websiteUrl: string | null;
+  organiserName: string | null;
+  currency: string;
+  services: string[];
+  featured: boolean;
+  cancelled: boolean;
+  fromPriceCents: number | null;
+  ticketsOpen: boolean;
+};
+
+export type PublicTicketType = {
+  id: string;
+  name: string;
+  description: string | null;
+  priceCents: number;
+  maxPerOrder: number;
+  onSale: boolean;
+  soldOut: boolean;
+  notYetOnSale: boolean;
+  saleEnded: boolean;
+  available: number | null;
+};
+
+export type PublicEventDetail = PublicEvent & {
+  description: string | null;
+  tickets: PublicTicketType[];
+  trips: {
+    slug: string;
+    title: string;
+    destination: string;
+    startDate: string;
+    endDate: string;
+    summary: string | null;
+    priceCents: number;
+    currency: string;
+    seatsLeft: number | null;
+    bookingOpen: boolean;
+  }[];
+};
+
+export type TicketOrderInput = {
+  contactName: string;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  organisation: string | null;
+  notes: string | null;
+  items: { ticketTypeId: string; quantity: number }[];
+};
+
+export type MyTicketOrder = {
+  reference: string;
+  status: "pending" | "confirmed" | "cancelled";
+  event: { title: string; slug: string; venue: string | null; city: string; startDate: string; endDate: string; startTime: string | null };
+  contactName: string;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  organisation: string | null;
+  currency: string;
+  totalCents: number;
+  ticketCount: number;
+  notes: string | null;
+  cancelReason: string | null;
+  createdAt: string;
+  items: { name: string; unitPriceCents: number; quantity: number }[];
+  invoice: { number: string; status: "issued" | "paid" | "void"; issuedAt: string; dueDate: string | null; paidAt: string | null } | null;
+  tickets: { code: string; ticketName: string; used: boolean }[];
+};
+
+export async function listEvents(params: { category?: string; q?: string } = {}) {
+  const qs = new URLSearchParams();
+  if (params.category) qs.set("category", params.category);
+  if (params.q) qs.set("q", params.q);
+  return (await request<{ data: PublicEvent[] }>(`/api/public/events${qs.toString() ? `?${qs}` : ""}`)).data;
+}
+
+export async function getEvent(slug: string) {
+  return (await request<{ data: PublicEventDetail }>(`/api/public/events/${encodeURIComponent(slug)}`)).data;
+}
+
+export async function orderTickets(slug: string, body: TicketOrderInput) {
+  return (
+    await request<{ data: { reference: string; status: "pending" | "confirmed"; totalCents: number; currency: string; ticketCount: number } }>(
+      `/api/public/events/${encodeURIComponent(slug)}/orders`,
+      { method: "POST", body: JSON.stringify(body) },
+    )
+  ).data;
+}
+
+export async function lookupTicketOrder(reference: string, contact: string) {
+  return (
+    await request<{ data: MyTicketOrder }>("/api/public/events/orders/lookup", {
+      method: "POST",
+      body: JSON.stringify({ reference, contact }),
+    })
+  ).data;
+}
+
+async function downloadOrderFile(kind: "invoice" | "tickets", reference: string, contact: string, filename: string) {
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}/api/public/events/orders/lookup/${kind}.pdf`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reference, contact }),
+    });
+  } catch {
+    throw new ApiError("We couldn't reach the server. Check your connection and try again.", 0);
+  }
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new ApiError(data.message || "Could not download the file", response.status);
+  }
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+export const downloadOrderInvoice = (reference: string, contact: string, number: string) =>
+  downloadOrderFile("invoice", reference, contact, `${number}.pdf`);
+export const downloadOrderTickets = (reference: string, contact: string) =>
+  downloadOrderFile("tickets", reference, contact, `tickets-${reference}.pdf`);
+
+// ---- Event organisers (own sign-in, separate from team accounts) ---------------------------
+export type OrganiserUser = { id: string; email: string; name: string; organisation: string; phone: string | null; role: "organiser" };
+
+const ORG_TOKEN_KEY = "sportinuity_organiser_token";
+const ORG_USER_KEY = "sportinuity_organiser_user";
+export const ORG_AUTH_EVENT = "sportinuity:organiser-auth";
+
+export function getOrganiserToken() {
+  return typeof window === "undefined" ? null : sessionStorage.getItem(ORG_TOKEN_KEY);
+}
+export function getOrganiserUser(): OrganiserUser | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return JSON.parse(sessionStorage.getItem(ORG_USER_KEY) || "null");
+  } catch {
+    return null;
+  }
+}
+export function saveOrganiserSession(token: string, user: OrganiserUser) {
+  sessionStorage.setItem(ORG_TOKEN_KEY, token);
+  sessionStorage.setItem(ORG_USER_KEY, JSON.stringify(user));
+  window.dispatchEvent(new Event(ORG_AUTH_EVENT));
+}
+export function clearOrganiserSession() {
+  sessionStorage.removeItem(ORG_TOKEN_KEY);
+  sessionStorage.removeItem(ORG_USER_KEY);
+  window.dispatchEvent(new Event(ORG_AUTH_EVENT));
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function orgRequest<T = any>(path: string, options: RequestInit = {}): Promise<T> {
+  const token = getOrganiserToken();
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}/api/organiser${path}`, {
+      ...options,
+      headers: {
+        ...(options.body ? { "Content-Type": "application/json" } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    });
+  } catch {
+    throw new ApiError("We couldn't reach the server. Check your connection and try again.", 0);
+  }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    if (response.status === 401 && token && !path.includes("/login")) clearOrganiserSession();
+    throw new ApiError(data.message || "Request failed", response.status);
+  }
+  return data as T;
+}
+
+export type OrgEventStatus = "draft" | "pending_review" | "published" | "cancelled" | "archived";
+export type OrgTicketType = {
+  id: string;
+  name: string;
+  description: string | null;
+  priceCents: number;
+  capacity: number | null;
+  maxPerOrder: number;
+  salesStart: string | null;
+  salesEnd: string | null;
+  active: boolean;
+  sold: number;
+};
+export type OrgEvent = {
+  id: string;
+  slug: string | null;
+  title: string;
+  category: string;
+  sport: string | null;
+  venue: string | null;
+  city: string;
+  country: string | null;
+  startDate: string;
+  endDate: string;
+  startTime: string | null;
+  summary: string | null;
+  description: string | null;
+  coverImageUrl: string | null;
+  websiteUrl: string | null;
+  currency: string;
+  services: string[];
+  status: OrgEventStatus;
+  reviewNote: string | null;
+  ticketTypeCount: number;
+  fromPriceCents: number | null;
+  ticketsSold: number;
+  tickets?: OrgTicketType[];
+};
+export type OrgEventInput = {
+  title: string;
+  category: string;
+  sport: string | null;
+  venue: string | null;
+  city: string;
+  country: string | null;
+  startDate: string;
+  endDate: string;
+  startTime: string | null;
+  summary: string | null;
+  description: string | null;
+  coverImageUrl: string | null;
+  websiteUrl: string | null;
+  currency: string;
+  services: string[];
+};
+export type OrgTicketInput = {
+  name: string;
+  description: string | null;
+  priceCents: number;
+  capacity: number | null;
+  maxPerOrder: number;
+  salesStart: string | null;
+  salesEnd: string | null;
+  active: boolean;
+};
+
+export const organiserApi = {
+  register: (body: { name: string; organisation: string; email: string; phone: string | null; password: string }) =>
+    orgRequest<{ token: string; user: OrganiserUser }>("/register", { method: "POST", body: JSON.stringify(body) }),
+  login: (body: { email: string; password: string }) =>
+    orgRequest<{ token: string; user: OrganiserUser }>("/login", { method: "POST", body: JSON.stringify(body) }),
+  me: async () => (await orgRequest<{ user: OrganiserUser }>("/me")).user,
+  list: async () => (await orgRequest<{ data: OrgEvent[] }>("/events")).data,
+  get: async (id: string) => (await orgRequest<{ data: OrgEvent }>(`/events/${id}`)).data,
+  create: async (body: OrgEventInput) => (await orgRequest<{ data: OrgEvent }>("/events", { method: "POST", body: JSON.stringify(body) })).data,
+  update: async (id: string, body: Partial<OrgEventInput>) =>
+    (await orgRequest<{ data: OrgEvent }>(`/events/${id}`, { method: "PATCH", body: JSON.stringify(body) })).data,
+  remove: (id: string) => orgRequest(`/events/${id}`, { method: "DELETE" }),
+  submit: async (id: string) => (await orgRequest<{ data: OrgEvent }>(`/events/${id}/submit`, { method: "POST", body: "{}" })).data,
+  withdraw: async (id: string) => (await orgRequest<{ data: OrgEvent }>(`/events/${id}/withdraw`, { method: "POST", body: "{}" })).data,
+  addTicket: async (id: string, body: OrgTicketInput) =>
+    (await orgRequest<{ data: OrgEvent }>(`/events/${id}/tickets`, { method: "POST", body: JSON.stringify(body) })).data,
+  updateTicket: async (ticketId: string, body: Partial<OrgTicketInput>) =>
+    (await orgRequest<{ data: OrgEvent }>(`/events/tickets/${ticketId}`, { method: "PATCH", body: JSON.stringify(body) })).data,
+  removeTicket: async (ticketId: string) => (await orgRequest<{ data: OrgEvent }>(`/events/tickets/${ticketId}`, { method: "DELETE" })).data,
+};

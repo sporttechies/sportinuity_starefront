@@ -30,6 +30,7 @@ import TeamAvatar from "./team-avatar";
 const navLinks = [
   { label: "Plan travel", href: "/#book", color: "text-[#007cc2]" },
   { label: "Trips", href: "/travel", color: "text-[#17633e]" },
+  { label: "Events", href: "/events", color: "text-[#17633e]" },
   { label: "Sports services", href: "/services", color: "text-[#17633e]" },
   { label: "Travel info", href: "/travel-info", color: "text-slate-600" },
 ];

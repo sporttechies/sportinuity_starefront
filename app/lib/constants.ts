@@ -112,3 +112,20 @@ export const STATUS_STYLES: Record<string, string> = {
 
 // A team may cancel its own request only in these statuses.
 export const CANCELLABLE_STATUSES = ["new", "in_review", "quoted"];
+
+// ---- Events marketplace ---------------------------------------------------------
+export const EVENT_CATEGORIES: Record<string, string> = {
+  match: "Match", tournament: "Tournament", league: "League", camp: "Camp", clinic: "Clinic", festival: "Festival", conference: "Conference", other: "Other",
+};
+export const EVENT_SERVICES: Record<string, string> = {
+  accommodation: "Accommodation", transport: "Transport", meals: "Meals", guides: "Guides", insurance: "Insurance", merchandise: "Merchandise",
+};
+
+// ---- Organiser event statuses
+export const ORG_STATUS: Record<string, { label: string; cls: string }> = {
+  draft: { label: "Draft", cls: "bg-slate-100 text-slate-600" },
+  pending_review: { label: "In review", cls: "bg-[#fff4dc] text-[#a36a00]" },
+  published: { label: "Live", cls: "bg-[#eaf5ee] text-[#17633e]" },
+  cancelled: { label: "Cancelled", cls: "bg-red-50 text-red-700" },
+  archived: { label: "Archived", cls: "bg-slate-100 text-slate-500" },
+};
