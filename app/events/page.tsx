@@ -7,6 +7,7 @@ import { listEvents, type PublicEvent } from "../lib/api";
 import { EVENT_CATEGORIES } from "../lib/constants";
 import SiteHeader from "../components/site-header";
 import SiteFooter from "../components/site-footer";
+import ShopAdverts from "../components/shop-adverts";
 import PageHero from "../components/page-hero";
 import EventCard from "../components/event-card";
 
@@ -96,6 +97,7 @@ export default function EventsPage() {
             {" · "}Running an event? <Link href="/organiser" className="font-bold text-[#007cc2] hover:underline">List it here</Link>
           </p>
         </section>
+        <div className="pb-16"><ShopAdverts limit={4} title="Fan gear for match day" /></div>
       </main>
       <SiteFooter />
     </div>

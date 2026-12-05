@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ChevronUp } from "lucide-react";
 import BrandPattern from "./brand-pattern";
+import { SHOP_URL } from "../lib/shop";
 
 /**
  * Shared site footer.
@@ -27,6 +28,7 @@ const columns = [
       { label: "Sports services", href: "/services" },
       { label: "Travel for teams", href: "/services" },
       { label: "Complete logistics", href: "/services" },
+      { label: "Sportinuity Shop", href: SHOP_URL },
     ],
   },
   {

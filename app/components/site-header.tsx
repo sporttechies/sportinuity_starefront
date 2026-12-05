@@ -19,6 +19,7 @@ import { useHasSquad } from "../lib/use-team-squad";
 import { useUnreadMessages } from "../lib/use-unread-messages";
 import TeamAvatar from "./team-avatar";
 
+import { SHOP_URL } from "../lib/shop";
 /**
  * Shared site header.
  *
@@ -32,6 +33,7 @@ const navLinks = [
   { label: "Trips", href: "/travel", color: "text-[#17633e]" },
   { label: "Events", href: "/events", color: "text-[#17633e]" },
   { label: "Sports services", href: "/services", color: "text-[#17633e]" },
+  { label: "Shop", href: SHOP_URL, color: "text-[#007cc2]" },
   { label: "Travel info", href: "/travel-info", color: "text-slate-600" },
 ];
 

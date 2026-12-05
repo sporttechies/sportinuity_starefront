@@ -6,6 +6,7 @@ import { Search } from "lucide-react";
 import { listTrips, type PublicTrip } from "../lib/api";
 import SiteHeader from "../components/site-header";
 import SiteFooter from "../components/site-footer";
+import ShopAdverts from "../components/shop-adverts";
 import PageHero from "../components/page-hero";
 import TripCard from "../components/trip-card";
 
@@ -99,6 +100,7 @@ export default function TravelPage() {
             Already booked? <Link href="/travel/booking" className="font-bold text-[#007cc2] hover:underline">View your booking</Link>
           </p>
         </section>
+        <div className="pb-16"><ShopAdverts limit={4} title="Pack the right kit" /></div>
       </main>
       <SiteFooter />
     </div>
