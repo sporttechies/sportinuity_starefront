@@ -8,6 +8,7 @@ export type TeamUser = {
   teamProfileId?: string;
   logoPath?: string | null;
   role: string;
+  emailVerified?: boolean;
 };
 
 export type RequestStatus =
@@ -121,9 +122,11 @@ export type Roster = {
 
 export class ApiError extends Error {
   status: number;
-  constructor(message: string, status: number) {
+  code?: string;
+  constructor(message: string, status: number, code?: string) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -222,7 +225,7 @@ async function request<T = any>(
     // An expired or revoked session: forget it so the UI asks to sign in again.
     if (response.status === 401 && token && !path.includes("/login"))
       clearTeamSession();
-    throw new ApiError(data.message || "Request failed", response.status);
+    throw new ApiError(data.message || "Request failed", response.status, data.code);
   }
   return data as T;
 }
@@ -247,6 +250,19 @@ export async function loginTeam(body: { email: string; password: string }) {
     method: "POST",
     body: JSON.stringify(body),
   });
+}
+// ---- password reset and email verification ---------------------------------
+export async function forgotTeamPassword(email: string) {
+  return request<{ message: string }>("/api/auth/password/forgot", { method: "POST", body: JSON.stringify({ email, audience: "team" }) });
+}
+export async function resetTeamPassword(token: string, newPassword: string) {
+  return request("/api/auth/password/reset", { method: "POST", body: JSON.stringify({ token, newPassword }) });
+}
+export async function verifyTeamEmail(token: string) {
+  return request<{ verified: boolean }>("/api/auth/verify-email", { method: "POST", body: JSON.stringify({ token }) });
+}
+export async function resendTeamVerification() {
+  return request<{ sent?: boolean; alreadyVerified?: boolean }>("/api/auth/verify-email/resend", { method: "POST" });
 }
 export async function getTeamSession() {
   const result = await request<{ user: TeamUser }>("/api/auth/team/me");

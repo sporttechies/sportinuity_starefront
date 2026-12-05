@@ -1,5 +1,6 @@
 "use client";
 import { FormEvent, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Eye,
@@ -395,6 +396,13 @@ function TeamLoginForm() {
                     )}
                   </button>
                 </Field>
+                {!registering && (
+                  <p className="text-right text-sm">
+                    <Link href="/forgot-password" className="font-bold text-[#007cc2] hover:underline">
+                      Forgot your password?
+                    </Link>
+                  </p>
+                )}
               </div>
 
               {error && (

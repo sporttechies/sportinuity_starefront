@@ -20,6 +20,7 @@ import { useUnreadMessages } from "../lib/use-unread-messages";
 import TeamAvatar from "./team-avatar";
 
 import { SHOP_URL } from "../lib/shop";
+import TeamVerifyBanner from "./team-verify-banner";
 /**
  * Shared site header.
  *
@@ -344,6 +345,7 @@ export default function SiteHeader() {
           </nav>
         )}
       </header>
+      <TeamVerifyBanner />
     </>
   );
 }
