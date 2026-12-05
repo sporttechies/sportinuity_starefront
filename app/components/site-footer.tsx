@@ -132,7 +132,7 @@ export default function SiteFooter() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={name}
-                  className="flex size-12 items-center justify-center bg-[#d0ee27] text-[#007cc2] transition hover:bg-[#c1df1b] focus:outline-none focus-visible:ring-4 focus-visible:ring-[#007cc2]/30"
+                  className="flex size-12 items-center justify-center bg-[#d0ee27] text-[#007cc2] transition hover:bg-[#c1df1b] focus:outline-none focus-visible:ring-4 focus-visible:ring-[#007cc2]/30 rounded-full"
                 >
                   <SocialIcon name={name} />
                 </a>
